@@ -71,6 +71,9 @@
 #' @param quiet Logical, if TRUE (FALSE by default)
 #' messages during the execution of each report are not displayed
 #' in the console (see \code{\link[rmarkdown]{render}}).
+#' @param deleteOldHtml Logical, if TRUE (by default when \code{configFiles}
+#' is not specified), existing HTML files in \code{outputDir} are deleted
+#' before creating the new HTML report files.
 #' @inheritParams clinDataReview-common-args-report
 #' @inherit postProcessReport return
 #' @author Laure Cougnaud
@@ -88,7 +91,11 @@ render_clinDataReviewReport <- function(
 	intermediateDir = "./interim",
 	extraDirs = getExtraDirs(inputDir = inputDir, configDir = configDir),
 	quiet = FALSE, verbose = TRUE,
-	nCores = 1){
+	nCores = 1,
+	deleteOldHtml = is.null(configFiles)){
+  
+  # evaluate before configFiles is populated when NULL
+  force(deleteOldHtml)
   
   # log output
   if(!is.null(logFile)){
@@ -197,7 +204,8 @@ render_clinDataReviewReport <- function(
     nCores = nCores,
     extraDirs = extraDirs,
     logFile = logFile,
-	verbose = verbose
+	verbose = verbose,
+    deleteOldHtml = deleteOldHtml
   )
   
   return(outputFile)

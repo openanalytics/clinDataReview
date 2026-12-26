@@ -15,6 +15,7 @@ postProcessReport(
   nCores = 1,
   logFile = NULL,
   verbose = TRUE,
+  deleteOldHtml = is.null(mdFiles),
   ...
 )
 }
@@ -65,6 +66,10 @@ If specified, the entire output is re-directed to this file.}
 
 \item{verbose}{Logical, if TRUE (FALSE by default) progress messages are printed
 during the report execution.}
+
+\item{deleteOldHtml}{Logical, if TRUE (by default when \code{mdFiles}
+is not specified), existing HTML files in \code{outputDir} are deleted
+before creating the new HTML report files.}
 
 \item{...}{Any parameters passed to \code{\link[rmarkdown]{render}},
 for expert use only.}

@@ -2,6 +2,9 @@
 #' @param mdFiles (optional) Path to the \code{Markdown} files that
 #' should be converted. If specified, the specified config files 
 #' in \code{configDir} are ignored.
+#' @param deleteOldHtml Logical, if TRUE (by default when \code{mdFiles}
+#' is not specified), existing HTML files in \code{outputDir} are deleted
+#' before creating the new HTML report files.
 #' @param ... Any parameters passed to \code{\link[rmarkdown]{render}},
 #' for expert use only.
 #' @inheritParams clinDataReview-common-args-report
@@ -22,8 +25,12 @@ postProcessReport <- function(
   nCores = 1,
   logFile = NULL,
   verbose = TRUE,
+  deleteOldHtml = is.null(mdFiles),
   ...
 ){
+  
+  # evaluate before mdFiles is populated when NULL
+  force(deleteOldHtml)
   
   outputDir <- normalizePath(outputDir)
   if(!dir.exists(outputDir))	dir.create(outputDir)
@@ -120,6 +127,22 @@ postProcessReport <- function(
       from = extraDirs, to = outputDir, 
       overwrite = TRUE, recursive = TRUE
     )
+  }
+  
+  # delete existing HTML files in output directory before regenerating report
+  if(isTRUE(deleteOldHtml) && length(configMd) > 0){
+    oldHtmlFiles <- list.files(
+      path = outputDir,
+      pattern = "\\.html$",
+      full.names = TRUE,
+      ignore.case = TRUE
+    )
+    oldHtmlFiles <- oldHtmlFiles[!dir.exists(oldHtmlFiles)]
+    if(length(oldHtmlFiles) > 0){
+      if(verbose)
+        message("Delete old HTML file(s) in ", sQuote(outputDir), ".")
+      tmp <- file.remove(oldHtmlFiles)
+    }
   }
   
   # convert Md -> html (in parallel if requested)

@@ -15,7 +15,8 @@ render_clinDataReviewReport(
   extraDirs = getExtraDirs(inputDir = inputDir, configDir = configDir),
   quiet = FALSE,
   verbose = TRUE,
-  nCores = 1
+  nCores = 1,
+  deleteOldHtml = is.null(configFiles)
 )
 }
 \arguments{
@@ -76,6 +77,10 @@ run in parallel across chapters:
 \item the rendering of the Rmarkdown file to Markdown
 \item the conversion from Markdown to HTML
 }}
+
+\item{deleteOldHtml}{Logical, if TRUE (by default when \code{configFiles}
+is not specified), existing HTML files in \code{outputDir} are deleted
+before creating the new HTML report files.}
 }
 \value{
 String with path to the front page of the 
