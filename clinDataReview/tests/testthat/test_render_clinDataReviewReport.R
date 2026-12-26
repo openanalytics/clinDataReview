@@ -1624,3 +1624,141 @@ test_that("The chapter numbers are correctly set when there are more than 10 sec
   )
   
 })
+
+test_that("Old HTML files are deleted by default only when rendering the full report", {
+  
+  skip_on_cran()
+  
+  skip_if_not(
+    condition = rmarkdown::pandoc_available(version = "2.0"),
+    message = "pandoc 2.0 is not available"
+  )
+  
+  testDir <- tempfile("report-clean-html")
+  dir.create(testDir)
+  on.exit(unlink(testDir, recursive = TRUE), add = TRUE)
+  
+  configDir <- file.path(testDir, "config")
+  dir.create(configDir)
+  interimDir <- file.path(testDir, "interim")
+  outputDir <- file.path(testDir, "report")
+  
+  indexPath <- file.path(testDir, "index.Rmd")
+  cat(
+    "---",
+    "title: 'Clinical data report'",
+    "output: clinDataReview::gitbook_clinDataReview_report",
+    "---",
+    "# Introduction",
+    file = indexPath, sep = "\n"
+  )
+  
+  templatePath <- file.path(testDir, "chapter.Rmd")
+  cat(
+    "# `r params$reportTitle`",
+    file = templatePath, sep = "\n"
+  )
+  
+  for (lbl in c("a", "b", "c")) {
+    yaml::write_yaml(
+      x = list(
+        template = basename(templatePath),
+        reportTitle = paste("Chapter", toupper(lbl)),
+        reportTitleLevel = 1
+      ),
+      file = file.path(configDir, paste0("config-", lbl, ".yml"))
+    )
+  }
+  yaml::write_yaml(
+    x = list(config = list("config-a.yml", "config-c.yml")),
+    file = file.path(configDir, "config.yml")
+  )
+  
+  # Initial full render
+  render_clinDataReviewReport(
+    configDir = configDir,
+    inputDir = testDir,
+    intermediateDir = interimDir,
+    outputDir = outputDir,
+    quiet = TRUE,
+    verbose = FALSE
+  )
+  htmlFiles1 <- setdiff(list.files(outputDir, pattern = "\\.html$"), "404.html")
+  expect_setequal(
+    object = htmlFiles1,
+    expected = c("1-introduction.html", "2-chapter-a.html", "3-chapter-c.html", "4-appendix.html")
+  )
+  
+  # HTML files in subdirectories of outputDir must be preserved
+  subHtmlDir <- file.path(outputDir, "patientProfiles")
+  dir.create(subHtmlDir)
+  subHtmlFile <- file.path(subHtmlDir, "subject1.html")
+  writeLines("<html></html>", subHtmlFile)
+  
+  # Insert a chapter in the middle and re-render full report: old HTML files are removed
+  yaml::write_yaml(
+    x = list(config = list("config-a.yml", "config-b.yml", "config-c.yml")),
+    file = file.path(configDir, "config.yml")
+  )
+  render_clinDataReviewReport(
+    configDir = configDir,
+    inputDir = testDir,
+    intermediateDir = interimDir,
+    outputDir = outputDir,
+    quiet = TRUE,
+    verbose = FALSE
+  )
+  htmlFiles2 <- setdiff(list.files(outputDir, pattern = "\\.html$"), "404.html")
+  expect_setequal(
+    object = htmlFiles2,
+    expected = c(
+      "1-introduction.html", "2-chapter-a.html",
+      "3-chapter-b.html", "4-chapter-c.html", "5-appendix.html"
+    )
+  )
+  expect_false(file.exists(file.path(outputDir, "3-chapter-c.html")))
+  expect_false(file.exists(file.path(outputDir, "4-appendix.html")))
+  expect_true(file.exists(subHtmlFile))
+  
+  # Re-rendering a subset via configFiles keeps existing HTML files by default
+  staleHtml <- file.path(outputDir, "stale-chapter.html")
+  writeLines("<html></html>", staleHtml)
+  render_clinDataReviewReport(
+    configFiles = "config-a.yml",
+    configDir = configDir,
+    inputDir = testDir,
+    intermediateDir = interimDir,
+    outputDir = outputDir,
+    quiet = TRUE,
+    verbose = FALSE
+  )
+  expect_true(file.exists(staleHtml))
+  
+  # Explicit deleteOldHtml = TRUE deletes old HTML files even when configFiles is specified
+  render_clinDataReviewReport(
+    configFiles = "config-a.yml",
+    configDir = configDir,
+    inputDir = testDir,
+    intermediateDir = interimDir,
+    outputDir = outputDir,
+    quiet = TRUE,
+    verbose = FALSE,
+    deleteOldHtml = TRUE
+  )
+  expect_false(file.exists(staleHtml))
+  expect_true(file.exists(subHtmlFile))
+  
+  # Explicit deleteOldHtml = FALSE preserves old HTML files on full render
+  writeLines("<html></html>", staleHtml)
+  render_clinDataReviewReport(
+    configDir = configDir,
+    inputDir = testDir,
+    intermediateDir = interimDir,
+    outputDir = outputDir,
+    quiet = TRUE,
+    verbose = FALSE,
+    deleteOldHtml = FALSE
+  )
+  expect_true(file.exists(staleHtml))
+  
+})
